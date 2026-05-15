@@ -1,0 +1,531 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Pizarrón Virtual</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    background: #f0f0f0;
+    overflow: hidden;
+    height: 100vh;
+  }
+
+  .app {
+    display: flex;
+    flex-direction: column;
+    height: 100vh;
+  }
+
+  /* TOP BAR */
+  .topbar {
+    height: 52px;
+    background: #1e1e2e;
+    display: flex;
+    align-items: center;
+    padding: 0 16px;
+    gap: 12px;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.3);
+    z-index: 10;
+    flex-shrink: 0;
+  }
+
+  .topbar-title {
+    color: #fff;
+    font-weight: 700;
+    font-size: 18px;
+    margin-right: 12px;
+  }
+
+  .topbar-sep {
+    width: 1px;
+    height: 28px;
+    background: #444;
+    margin: 0 4px;
+  }
+
+  .topbar label {
+    color: #ccc;
+    font-size: 13px;
+  }
+
+  #colorPicker {
+    width: 36px;
+    height: 36px;
+    border: 2px solid #555;
+    border-radius: 6px;
+    cursor: pointer;
+    background: none;
+    padding: 2px;
+  }
+
+  .size-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    color: #ccc;
+    font-size: 13px;
+  }
+
+  #brushSize {
+    width: 80px;
+    accent-color: #4a9eff;
+  }
+
+  #sizeLabel {
+    color: #fff;
+    font-size: 13px;
+    min-width: 20px;
+  }
+
+  .topbar-btn {
+    padding: 6px 14px;
+    border-radius: 6px;
+    border: 1px solid #555;
+    background: #2a2a3e;
+    color: #fff;
+    font-size: 13px;
+    cursor: pointer;
+    transition: background 0.15s;
+  }
+
+  .topbar-btn:hover { background: #3a3a5e; }
+
+  .topbar-btn.primary {
+    background: #4a9eff;
+    border-color: #4a9eff;
+  }
+
+  .topbar-btn.primary:hover { background: #357abd; }
+
+  .topbar-btn.danger {
+    background: #c0392b;
+    border-color: #c0392b;
+  }
+
+  .topbar-btn.danger:hover { background: #a93226; }
+
+  /* MAIN */
+  .main {
+    display: flex;
+    flex: 1;
+    overflow: hidden;
+  }
+
+  /* SIDEBAR */
+  .sidebar {
+    width: 72px;
+    background: #fff;
+    border-right: 1px solid #ddd;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 10px 0;
+    gap: 6px;
+    box-shadow: 2px 0 6px rgba(0,0,0,0.06);
+    z-index: 5;
+    flex-shrink: 0;
+  }
+
+  .tool-btn {
+    width: 52px;
+    height: 52px;
+    border: 2px solid #e0e0e0;
+    background: #fff;
+    border-radius: 10px;
+    cursor: pointer;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    font-size: 22px;
+    transition: all 0.15s;
+    user-select: none;
+  }
+
+  .tool-btn span.label {
+    font-size: 9px;
+    color: #888;
+    margin-top: 2px;
+  }
+
+  .tool-btn:hover {
+    background: #f5f5f5;
+    border-color: #aaa;
+  }
+
+  .tool-btn.active {
+    background: #4a9eff;
+    border-color: #4a9eff;
+  }
+
+  .tool-btn.active span.label {
+    color: rgba(255,255,255,0.85);
+  }
+
+  .sidebar-sep {
+    width: 40px;
+    height: 1px;
+    background: #eee;
+    margin: 2px 0;
+  }
+
+  /* CANVAS AREA */
+  .canvas-wrap {
+    flex: 1;
+    position: relative;
+    overflow: hidden;
+    background: #e8e8e8;
+  }
+
+  #canvas {
+    position: absolute;
+    top: 0; left: 0;
+    background: #ffffff;
+    cursor: crosshair;
+    display: block;
+  }
+
+  #textInput {
+    position: absolute;
+    display: none;
+    border: 2px dashed #4a9eff;
+    border-radius: 4px;
+    padding: 4px 8px;
+    background: rgba(255,255,255,0.9);
+    font-size: 18px;
+    outline: none;
+    z-index: 20;
+    min-width: 120px;
+  }
+
+  #imageFileInput { display: none; }
+
+  #toast {
+    position: fixed;
+    bottom: 24px;
+    left: 50%;
+    transform: translateX(-50%) translateY(60px);
+    background: #1e1e2e;
+    color: #fff;
+    padding: 10px 22px;
+    border-radius: 24px;
+    font-size: 14px;
+    transition: transform 0.3s;
+    z-index: 999;
+    pointer-events: none;
+  }
+
+  #toast.show { transform: translateX(-50%) translateY(0); }
+</style>
+</head>
+<body>
+<div class="app">
+
+  <div class="topbar">
+    <span class="topbar-title">🎨 Pizarrón</span>
+    <div class="topbar-sep"></div>
+
+    <label>Color</label>
+    <input type="color" id="colorPicker" value="#000000">
+
+    <div class="size-row">
+      <label>Tamaño</label>
+      <input type="range" id="brushSize" min="1" max="60" value="4">
+      <span id="sizeLabel">4</span>
+    </div>
+
+    <div class="topbar-sep"></div>
+
+    <button class="topbar-btn" onclick="undo()">↶ Deshacer</button>
+    <button class="topbar-btn" onclick="redo()">↷ Rehacer</button>
+    <button class="topbar-btn danger" onclick="clearAll()">🗑 Limpiar</button>
+
+    <div style="flex:1"></div>
+
+    <button class="topbar-btn primary" onclick="exportPNG()">⬇ Descargar PNG</button>
+  </div>
+
+  <div class="main">
+
+    <div class="sidebar">
+      <button class="tool-btn active" data-tool="pen" title="Lápiz (P)">
+        ✏️<span class="label">Lápiz</span>
+      </button>
+      <button class="tool-btn" data-tool="eraser" title="Borrador (E)">
+        🧹<span class="label">Borrar</span>
+      </button>
+      <div class="sidebar-sep"></div>
+      <button class="tool-btn" data-tool="line" title="Línea (L)">
+        ╱<span class="label">Línea</span>
+      </button>
+      <button class="tool-btn" data-tool="rect" title="Rectángulo (R)">
+        ▭<span class="label">Rect.</span>
+      </button>
+      <button class="tool-btn" data-tool="circle" title="Círculo (C)">
+        ◯<span class="label">Círculo</span>
+      </button>
+      <div class="sidebar-sep"></div>
+      <button class="tool-btn" data-tool="text" title="Texto (T)">
+        T<span class="label">Texto</span>
+      </button>
+      <button class="tool-btn" id="imgUploadBtn" title="Subir imagen">
+        🖼️<span class="label">Imagen</span>
+      </button>
+    </div>
+
+    <div class="canvas-wrap" id="canvasWrap">
+      <canvas id="canvas"></canvas>
+      <input type="text" id="textInput" placeholder="Escribí y presioná Enter">
+      <input type="file" id="imageFileInput" accept="image/*">
+    </div>
+
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<script>
+  const canvas         = document.getElementById('canvas');
+  const ctx            = canvas.getContext('2d');
+  const wrap           = document.getElementById('canvasWrap');
+  const colorPicker    = document.getElementById('colorPicker');
+  const brushSize      = document.getElementById('brushSize');
+  const sizeLabel      = document.getElementById('sizeLabel');
+  const textInput      = document.getElementById('textInput');
+  const imageFileInput = document.getElementById('imageFileInput');
+
+  let tool     = 'pen';
+  let drawing  = false;
+  let startX   = 0, startY = 0;
+  let history  = [];
+  let histIdx  = -1;
+  let preSnap  = null;
+
+  // ── Canvas size ──────────────────────────────────────────
+  function resizeCanvas() {
+    const w = wrap.clientWidth;
+    const h = wrap.clientHeight;
+    // guardar contenido actual
+    const snap = (histIdx >= 0) ? history[histIdx] : null;
+    canvas.width  = w;
+    canvas.height = h;
+    ctx.fillStyle = '#fff';
+    ctx.fillRect(0, 0, w, h);
+    if (snap) ctx.putImageData(snap, 0, 0);
+  }
+
+  new ResizeObserver(resizeCanvas).observe(wrap);
+  resizeCanvas();
+  saveSnap();
+
+  // ── Herramientas ─────────────────────────────────────────
+  document.querySelectorAll('.tool-btn[data-tool]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('.tool-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      tool = btn.dataset.tool;
+      const cursors = { pen:'crosshair', eraser:'cell', line:'crosshair', rect:'crosshair', circle:'crosshair', text:'text' };
+      canvas.style.cursor = cursors[tool] || 'default';
+    });
+  });
+
+  brushSize.addEventListener('input', () => { sizeLabel.textContent = brushSize.value; });
+
+  // ── Subir imagen ─────────────────────────────────────────
+  document.getElementById('imgUploadBtn').addEventListener('click', () => imageFileInput.click());
+
+  imageFileInput.addEventListener('change', e => {
+    const file = e.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = ev => {
+      const img = new Image();
+      img.onload = () => {
+        let w = img.width, h = img.height;
+        const maxW = canvas.width  * 0.85;
+        const maxH = canvas.height * 0.85;
+        if (w > maxW) { h = h * maxW / w; w = maxW; }
+        if (h > maxH) { w = w * maxH / h; h = maxH; }
+        const x = (canvas.width  - w) / 2;
+        const y = (canvas.height - h) / 2;
+        ctx.drawImage(img, x, y, w, h);
+        saveSnap();
+        toast('Imagen agregada ✓');
+      };
+      img.src = ev.target.result;
+    };
+    reader.readAsDataURL(file);
+    imageFileInput.value = '';
+  });
+
+  // ── Eventos dibujo ───────────────────────────────────────
+  canvas.addEventListener('mousedown',  onDown);
+  canvas.addEventListener('mousemove',  onMove);
+  canvas.addEventListener('mouseup',    onUp);
+  canvas.addEventListener('mouseleave', () => { if (drawing) { drawing = false; ctx.beginPath(); saveSnap(); } });
+
+  canvas.addEventListener('touchstart',  e => { e.preventDefault(); onDown(e.touches[0]); }, { passive: false });
+  canvas.addEventListener('touchmove',   e => { e.preventDefault(); onMove(e.touches[0]); }, { passive: false });
+  canvas.addEventListener('touchend',    e => { e.preventDefault(); onUp(e.changedTouches[0]); });
+
+  function xy(e) {
+    const r = canvas.getBoundingClientRect();
+    return { x: e.clientX - r.left, y: e.clientY - r.top };
+  }
+
+  function onDown(e) {
+    if (tool === 'text') { handleText(e); return; }
+    drawing = true;
+    const p = xy(e);
+    startX = p.x; startY = p.y;
+    preSnap = ctx.getImageData(0, 0, canvas.width, canvas.height);
+    ctx.beginPath();
+    ctx.moveTo(p.x, p.y);
+  }
+
+  function onMove(e) {
+    if (!drawing) return;
+    const p    = xy(e);
+    const size = parseInt(brushSize.value);
+    const col  = colorPicker.value;
+
+    if (tool === 'pen') {
+      ctx.strokeStyle = col;
+      ctx.lineWidth   = size;
+      ctx.lineCap     = 'round';
+      ctx.lineJoin    = 'round';
+      ctx.globalCompositeOperation = 'source-over';
+      ctx.lineTo(p.x, p.y);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(p.x, p.y);
+
+    } else if (tool === 'eraser') {
+      ctx.globalCompositeOperation = 'source-over';
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth   = size * 4;
+      ctx.lineCap     = 'round';
+      ctx.lineJoin    = 'round';
+      ctx.lineTo(p.x, p.y);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(p.x, p.y);
+
+    } else {
+      ctx.putImageData(preSnap, 0, 0);
+      ctx.globalCompositeOperation = 'source-over';
+      ctx.strokeStyle = col;
+      ctx.lineWidth   = size;
+      ctx.lineCap     = 'round';
+      ctx.beginPath();
+
+      if (tool === 'line') {
+        ctx.moveTo(startX, startY);
+        ctx.lineTo(p.x, p.y);
+        ctx.stroke();
+
+      } else if (tool === 'rect') {
+        ctx.strokeRect(startX, startY, p.x - startX, p.y - startY);
+
+      } else if (tool === 'circle') {
+        const rx = (p.x - startX) / 2;
+        const ry = (p.y - startY) / 2;
+        ctx.ellipse(startX + rx, startY + ry, Math.abs(rx), Math.abs(ry), 0, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+    }
+  }
+
+  function onUp(e) {
+    if (!drawing) return;
+    drawing = false;
+    onMove(e);
+    ctx.beginPath();
+    saveSnap();
+  }
+
+  // ── Texto ────────────────────────────────────────────────
+  function handleText(e) {
+    const p = xy(e);
+    const fs = Math.max(16, parseInt(brushSize.value) * 3);
+    textInput.style.display  = 'block';
+    textInput.style.left     = p.x + 'px';
+    textInput.style.top      = (p.y - fs / 2) + 'px';
+    textInput.style.fontSize = fs + 'px';
+    textInput.style.color    = colorPicker.value;
+    textInput.value          = '';
+    setTimeout(() => textInput.focus(), 0);
+
+    textInput.onkeydown = ev => {
+      if (ev.key === 'Enter') { ev.preventDefault(); commit(p.x, p.y + fs / 2); }
+      if (ev.key === 'Escape') { textInput.style.display = 'none'; }
+    };
+    textInput.onblur = () => { if (textInput.value.trim()) commit(p.x, p.y + fs / 2); textInput.style.display = 'none'; };
+  }
+
+  function commit(x, y) {
+    const fs = Math.max(16, parseInt(brushSize.value) * 3);
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.fillStyle = colorPicker.value;
+    ctx.font      = `${fs}px sans-serif`;
+    ctx.fillText(textInput.value, x, y);
+    textInput.style.display = 'none';
+    saveSnap();
+  }
+
+  // ── Historial ────────────────────────────────────────────
+  function saveSnap() {
+    const snap = ctx.getImageData(0, 0, canvas.width, canvas.height);
+    history = history.slice(0, histIdx + 1);
+    history.push(snap);
+    if (history.length > 60) history.shift();
+    histIdx = history.length - 1;
+  }
+
+  function undo() {
+    if (histIdx > 0) { histIdx--; ctx.putImageData(history[histIdx], 0, 0); }
+  }
+
+  function redo() {
+    if (histIdx < history.length - 1) { histIdx++; ctx.putImageData(history[histIdx], 0, 0); }
+  }
+
+  function clearAll() {
+    if (!confirm('¿Limpiar todo el pizarrón?')) return;
+    ctx.fillStyle = '#fff';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    saveSnap();
+  }
+
+  function exportPNG() {
+    const a    = document.createElement('a');
+    a.download = 'pizarron_' + Date.now() + '.png';
+    a.href     = canvas.toDataURL('image/png');
+    a.click();
+  }
+
+  // ── Toast ────────────────────────────────────────────────
+  let toastTimer;
+  function toast(msg) {
+    const el = document.getElementById('toast');
+    el.textContent = msg;
+    el.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => el.classList.remove('show'), 2500);
+  }
+
+  // ── Atajos ───────────────────────────────────────────────
+  document.addEventListener('keydown', ev => {
+    if (document.activeElement === textInput) return;
+    if ((ev.ctrlKey || ev.metaKey) && ev.key === 'z') { ev.preventDefault(); undo(); }
+    if ((ev.ctrlKey || ev.metaKey) && ev.key === 'y') { ev.preventDefault(); redo(); }
+    const map = { p:'pen', e:'eraser', l:'line', r:'rect', c:'circle', t:'text' };
+    if (map[ev.key]) document.querySelector(`[data-tool="${map[ev.key]}"]`).click();
+  });
+</script>
+</body>
+</html>
